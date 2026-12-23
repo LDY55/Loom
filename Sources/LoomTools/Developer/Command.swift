@@ -390,7 +390,6 @@ public struct LoomDeveloperCommand {
         ]
         if kind == "plugin" {
             files.append(("\(symbol)Plugin.swift", """
-            import AppKit
             import LoomCore
             import LoomUI
 
@@ -400,7 +399,7 @@ public struct LoomDeveloperCommand {
                 }
 
                 func didRender(_ view: LoomView) {}
-                func transform(for element: Element) -> CATransform3D? { nil }
+                func transform(for element: Element) -> LoomPluginTransform? { nil }
                 func mouseDown(_ view: LoomView, at point: CGPoint, event: LoomInputEvent) -> Bool { false }
                 func mouseDragged(_ view: LoomView, at point: CGPoint) -> Bool { false }
                 func mouseUp(_ view: LoomView, at point: CGPoint) -> Bool { false }
