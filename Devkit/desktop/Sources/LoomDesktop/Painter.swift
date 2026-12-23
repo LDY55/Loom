@@ -118,6 +118,8 @@ final class Painter {
     let clock: Clock
     let document: Document
     private let stacks: Bool
+    private let usesBlend: Bool
+    private let usesMask: Bool
 
     init(type: Typesetter, images: Images, clock: Clock = Clock(), document: Document) {
         self.document = document
@@ -131,7 +133,9 @@ final class Painter {
         animations = Animations(document)
         tilts = PointerTilts(document)
         cubes = Cubes(document)
-        stacks = document.nodes.contains { $0.props.contains { $0.key == .zIndex } }
+        stacks = uses([.zIndex])
+        usesBlend = uses([.blend])
+        usesMask = uses([.mask])
     }
 
     func again(_ seconds: Double) { wake = min(wake ?? seconds, seconds) }
@@ -230,7 +234,7 @@ final class Painter {
             if e === reorder.container { gap(reorder, canvas) }
             if e === reorder.loop { return drawRows(reorder, canvas, visible) }
         }
-        guard e.children.contains(where: { look($0).cuts }) else {
+        guard usesBlend, e.children.contains(where: { look($0).cuts }) else {
             for (child, look) in shownChildren(e) { draw(child, look, canvas, visible) }
             return
         }
@@ -331,16 +335,18 @@ final class Painter {
                 blurDepth -= 1
             }
         }
-        let (seen, scrolled) = (showsGuarded, strips.count)
-        if c.turned(visible, { compose(e, look, shown, $0, bounds, radii, resting: resting, $1) }) { return }
-        (showsGuarded, strips) = (seen, Array(strips.prefix(scrolled)))
+        if !c.t.isStraight {
+            let (seen, scrolled) = (showsGuarded, strips.count)
+            if c.turned(visible, { compose(e, look, shown, $0, bounds, radii, resting: resting, $1) }) { return }
+            (showsGuarded, strips) = (seen, Array(strips.prefix(scrolled)))
+        }
         compose(e, look, shown, c, bounds, radii, resting: resting, visible)
     }
 
     private func compose(_ e: Element, _ look: Look, _ shown: Shown?, _ c: Canvas, _ bounds: CGRect, _ radii: Radii, resting: Affine, _ visible: Area) {
-        let area = c.t.area(bounds)
-        if e.style.mask != .null, let strips = maskStrips(e, c, bounds) {
-            if area.touches(visible) { again(1.0 / 60) }
+        let hasMask = usesMask && e.style.mask != .null
+        if hasMask, let strips = maskStrips(e, c, bounds) {
+            if c.t.area(bounds).touches(visible) { again(1.0 / 60) }
             for strip in strips {
                 guard strip.area.touches(visible) else { continue }
                 c.clipped(to: strip.area) { clipped in
@@ -351,7 +357,7 @@ final class Painter {
             }
             return
         }
-        if e.style.mask != .null, let mask = mask(e, bounds) {
+        if hasMask, let mask = mask(e, bounds) {
             if shown == nil, fills(mask, e, look, c, bounds, radii), !mask.isImage { return }
             if !(mask.isImage && fills(mask, e, look, c, bounds, radii)) {
                 return masked(e, mask, c, bounds, visible) {
@@ -366,7 +372,7 @@ final class Painter {
     }
 
     private func paint(_ e: Element, _ look: Look, _ shown: Shown?, _ c: Canvas, _ bounds: CGRect, _ radii: Radii, resting: Affine, _ visible: Area) {
-        let area = c.t.area(bounds), leaf = !e.hasChildren
+        let leaf = !e.hasChildren
         let paintBorder: (() -> Void)?
         var surface = c
         surface.blend = c.frame == nil ? look.blend : nil
@@ -395,6 +401,7 @@ final class Painter {
                 _ = e.takeRevealAnimation()
             }
             if look.clips || scrolls {
+                let area = c.t.area(bounds)
                 func descend(_ clipped: Canvas, _ area: Area, source: Bool = false) {
                     var inner = clipped
                     if scrolls { inner.t = clipped.t.moved(-e.scrollOffset.x.native, -e.scrollOffset.y.native) }
