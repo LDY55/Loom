@@ -24,7 +24,7 @@ Not drawn: `contentLensing` (the children are drawn as they are), and the rounde
 
 ## Cursors
 
-`cursor(...)` takes every name of LoomUI. Windows has no hands or copy cursor of its own, so `openHand`, `closedHand` and `dragCopy` are the pointing hand there. With PlatformServices, a cursor from `Platform.current.cursor.set` stays until the pointer reaches a view with another cursor, and one from `push` stays until its `pop`. `hide` is not supported.
+`cursor(...)` takes every name of LoomUI. Windows has no hands or copy cursor of its own, so `openHand`, `closedHand` and `dragCopy` are the pointing hand there. With PlatformServices, a cursor from `Platform.current.cursor.set` stays until the pointer reaches a view with another cursor, and one from `push` stays until its `pop`. On Windows `hide` hides the cursor over every window of the program, also while it moves, until each `hide` has its `unhide`. Elsewhere `hide` is not supported.
 
 ## Wallpaper
 
@@ -42,6 +42,18 @@ The moving `mask("shimmer")`, `mask("pending")` and `mask("thinking")` fade a vi
 ## Turned views
 
 A view with `rotation`, a negative `scale` or a skew is drawn upright into a bitmap, and the bitmap is turned as a whole: text, pictures, shadows, rounded clips and children. The bitmap is kept while nothing in the view changes, so a spinning view is not drawn again. A view made only of shapes and paths is turned without a bitmap. In a view with an emoji, an inner shadow or more than 4096 parts, each child is turned on its own. What cannot be turned, and any view on a renderer without effects, is drawn as before: shapes turn, text and pictures only move.
+
+## Opacity
+
+A view with an `opacity` below 1 fades as one picture when its parts overlap: children, the text over a background, a border or a shadow do not show through each other. A view that contains glass, a backdrop or a `.blend(...)`, and any view on a renderer without effects, fades part by part.
+
+## Shadows
+
+A shadow has the shape of the view's box. With `path: false`, and for a `Path`, it has the shape of what the view draws, with its children. That shadow is blurred once and kept while the view moves. Content with an emoji, an inner shadow, glass, a backdrop or a `.blend(...)` casts no such shadow.
+
+## Rounded clips
+
+A rounded `clip()` cuts everything in the view. Boxes and pictures get the corners themselves. If a path, text, a shadow or a radial gradient reaches into a corner, the renderer masks the whole view. Without effects these are cut by the rectangle.
 
 ## Blur
 
